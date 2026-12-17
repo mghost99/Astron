@@ -293,17 +293,7 @@ class DatagramIterator
                 }
             }
 
-            if(dtype->get_type() == T_STRING) {
-                for(size_t i = 0; i < dtype->get_size(); ++i) {
-                    // TODO: Move this to an utility function, account for UTF-8 encoding.
-                    if(*(signed char*)&data[i] < 0) {
-                        std::stringstream error;
-                        error << "Failed to unpack fixed-length string field of type " << dtype->get_alias()
-                              << " due to string encoding type violation";
-                        throw FieldConstraintViolation(error.str());
-                    }
-                }
-            }
+            // Legacy dc strings are byte strings (latin-1 names); no ASCII check.
 
             buffer.insert(buffer.end(), data.begin(), data.end());
             return;
@@ -334,15 +324,6 @@ class DatagramIterator
                 // We're dealing with a string, so elem_cnt == len (and we need to validate it is truly a string).
                 std::vector<uint8_t> data = read_data(len);
 
-                for(size_t i = 0; i < len; ++i) {
-                    // TODO: Move this to an utility function, account for UTF-8 encoding.
-                    if(*(signed char*)&data[i] < 0) {
-                        std::stringstream error;
-                        error << "Failed to unpack variable-length string field of type "
-                              << dtype->get_alias() << " due to string encoding type violation";
-                        throw FieldConstraintViolation(error.str());
-                    }
-                }
 
                 buffer.insert(buffer.end(), data.begin(), data.end());
                 elem_cnt = len;

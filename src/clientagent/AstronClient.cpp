@@ -386,6 +386,14 @@ class AstronClient : public Client, public NetworkHandler
         //Now that message type is confirmed, reset timeout watchdog.
         handle_client_heartbeat();
 
+        // Hello layout used by this TTR 4.4.5g client:
+        //   uint16 CLIENT_HELLO | bool resuming | uint64 nonce
+        //   | [uint64 resumeToken if resuming] | uint32 dcHash | string version
+        bool resuming = dgi.read_bool();
+        dgi.read_uint64();
+        if(resuming) {
+            dgi.read_uint64();
+        }
         uint32_t dc_hash = dgi.read_uint32();
         string version = dgi.read_string();
 
