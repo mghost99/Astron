@@ -53,10 +53,10 @@ add_library(dclass
 	value/default.cpp
 )
 
-# Link flex library (not needed on Windows/MinGW)
-if(NOT WIN32)
-	target_link_libraries(dclass PRIVATE fl)
-endif()
+# NB: do NOT link libfl. The lexer supplies its own yywrap (see
+# "#define yywrap should_lexer_wrap" in lexer.lpp) and astrond supplies main(),
+# so libfl is unneeded — and modern flex's libfl drags in a main() that
+# references yylex, breaking the astrond link ("undefined reference to yylex").
 
 # Set include directories for the target
 target_include_directories(dclass PUBLIC 

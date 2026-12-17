@@ -175,11 +175,19 @@ void Class::add_inherited_field(Class* parent, Field* field)
         m_fields.push_back(field);
     } else {
         // Note: Iterate in reverse because fields added later are more likely to be at the end
+        bool inserted = false;
         for(auto it = m_fields.rbegin(); it != m_fields.rend(); ++it) {
             if((*it)->get_id() < field->get_id()) {
                 m_fields.insert(it.base(), field);
+                inserted = true;
                 break;
             }
+        }
+        // Smallest-id field (e.g. a low-id field from a 2nd/3rd parent in
+        // multiple inheritance): loop never matches; insert at front instead of
+        // silently dropping it from the ordered list.
+        if(!inserted) {
+            m_fields.insert(m_fields.begin(), field);
         }
     }
 

@@ -255,30 +255,50 @@ void hash_legacy_type(HashGenerator& hashgen, const DistributedType* type)
 
     case T_BLOB:
     case T_VARBLOB: {
-        if(type->get_alias() == "blob") {
-            hashgen.add_int(L_BLOB); // _type
-        } else {
-            hashgen.add_int(L_UINT8); // _type
-        }
-        hashgen.add_int(1); // _divisor
-
         const ArrayType* blob = type->as_array();
-        if(blob->has_range()) {
-            // _uint_range.generate_hash();
-            NumericRange rng = blob->get_range();
-            hashgen.add_int(1); // _range._ranges.size();
-            hashgen.add_int((int)rng.min.uinteger);
-            hashgen.add_int((int)rng.max.uinteger);
+        if(type->get_alias() == "blob") {
+            // A first-class `blob`: modern Panda hashes this as ST_blob (10)
+            // with a byte-length range, NOT as an array of uint8.
+            hashgen.add_int(L_BLOB); // _type
+            hashgen.add_int(1); // _divisor
+            if(blob->has_range()) {
+                // _uint_range.generate_hash();
+                NumericRange rng = blob->get_range();
+                hashgen.add_int(1); // _range._ranges.size();
+                hashgen.add_int((int)rng.min.uinteger);
+                hashgen.add_int((int)rng.max.uinteger);
+            }
+        } else {
+            // A uint8[...] array (e.g. `uint8/100[]`, `uint8(0-255)[]`). Astron
+            // collapses these to a blob, but Panda hashes them as a TRUE array
+            // of uint8: the element's divisor/modulus/value-range must be
+            // preserved (via hash_int_type, exactly as the array-element path)
+            // ahead of the array-size range. Hard-coding divisor 1 and dropping
+            // the element range here was the legacy bug.
+            hashgen.add_int(L_UINT8); // element _type
+            hash_int_type(hashgen, blob->get_element_type()->as_numeric());
+            if(blob->has_range()) {
+                // _array_size_range.generate_hash();
+                NumericRange rng = blob->get_range();
+                hashgen.add_int(1); // _range._ranges.size();
+                hashgen.add_int((int)rng.min.uinteger);
+                hashgen.add_int((int)rng.max.uinteger);
+            }
         }
         break;
     }
 
     case T_VARSTRING:
     case T_STRING: {
-        if(type->get_alias() == "string") {
-            hashgen.add_int(L_STRING); // _type
+        // Modern Panda represents a variable-length `string` as a first-class
+        // ST_string (L_STRING=9), where Panda-2 used a char-array. A FIXED
+        // char[N], however, is still hashed by Panda as an array of char
+        // (element L_CHAR=19). Distinguish by the underlying type rather than
+        // the old (never-true) alias test.
+        if(type->get_type() == T_VARSTRING) {
+            hashgen.add_int(L_STRING); // `string` -> ST_string (9)
         } else {
-            hashgen.add_int(L_CHAR); // _type
+            hashgen.add_int(L_CHAR);   // `char[N]` -> char-array element (19)
         }
         hashgen.add_int(1); // _divisor
 

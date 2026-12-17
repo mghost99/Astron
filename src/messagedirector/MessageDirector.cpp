@@ -257,6 +257,12 @@ void MessageDirector::process_datagram(MDParticipantInterface *p, DatagramHandle
                               << participant->m_name << "' from unknown participant.\n";
             }
             return;
+        } catch(const std::exception &e) {
+            // A malformed message must never terminate the daemon: log the
+            // failure, drop the datagram, and keep serving.
+            m_log.error() << "Unhandled exception in handle_datagram for '"
+                          << participant->m_name << "': " << e.what() << "\n";
+            return;
         }
     }
 
